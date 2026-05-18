@@ -16,6 +16,12 @@ The engine returns:
     - the traced-back alignment path as (i, j) coordinates
 """
 
+try:
+    from nltk.corpus import wordnet
+    HAS_WORDNET = True
+except ImportError:
+    HAS_WORDNET = False
+
 
 class LCSEngine:
     """Dynamic-programming LCS with a built-in synonym dictionary."""
@@ -90,6 +96,7 @@ class LCSEngine:
         "want":     {"desire", "wish", "need"},
         "like":     {"enjoy", "love", "prefer"},
         "love":     {"like", "adore", "cherish"},
+        "country":  {"nation"},
 
         # Generic
         "good":     {"great", "excellent", "fine", "nice", "wonderful"},
@@ -109,20 +116,27 @@ class LCSEngine:
     UP   = "up"    # came from (i-1, j)
     LEFT = "left"  # came from (i, j-1)
 
-    def __init__(self, synonyms: dict = None):
+    def __init__(self, synonyms: dict = None, use_wordnet: bool = True):
         """
         Args:
             synonyms: optional override mapping token -> iterable of synonyms.
                 If None, the built-in DEFAULT_SYNONYMS is used.
+            use_wordnet: If True and WordNet is available, augment with WordNet synonyms.
         """
         if synonyms is None:
-            synonyms = self.DEFAULT_SYNONYMS
+            synonyms = self.DEFAULT_SYNONYMS.copy()
+        else:
+            synonyms = dict(synonyms)
 
         # Normalize: lowercase + sets, and build bidirectional mapping.
         self.synonyms = {}
         for word, syns in synonyms.items():
             w = word.lower()
             self.synonyms.setdefault(w, set()).update(s.lower() for s in syns)
+        
+        # Augment with WordNet if available
+        self.use_wordnet = use_wordnet and HAS_WORDNET
+        
         # Mirror for true bidirectionality.
         mirrored = {}
         for w, syns in self.synonyms.items():
@@ -134,14 +148,61 @@ class LCSEngine:
     # ------------------------------------------------------------------
     # Matching predicate
     # ------------------------------------------------------------------
+    def _get_wordnet_synonyms(self, word: str) -> set:
+        """
+        Retrieve synonyms from WordNet for a given word.
+        
+        Returns a set of lemma names across all synsets.
+        """
+        if not self.use_wordnet:
+            return set()
+        
+        try:
+            synsets = wordnet.synsets(word)
+            synonyms = set()
+            for synset in synsets:
+                for lemma in synset.lemmas():
+                    lem_name = lemma.name().replace('_', ' ').lower()
+                    if lem_name != word.lower():
+                        synonyms.add(lem_name)
+            return synonyms
+        except Exception:
+            return set()
+
     def is_match(self, a: str, b: str) -> bool:
-        """Return True if `a` equals `b` or they are explicit synonyms."""
-        if a == b:
+        """
+        Return True if `a` equals `b` or they are explicit synonyms.
+        Also checks WordNet synonyms if enabled.
+        """
+        a_lower = a.lower()
+        b_lower = b.lower()
+        
+        if a_lower == b_lower:
             return True
-        if a in self.synonyms and b in self.synonyms[a]:
+        
+        # Check hardcoded synonyms
+        if a_lower in self.synonyms and b_lower in self.synonyms[a_lower]:
             return True
-        if b in self.synonyms and a in self.synonyms[b]:
+        if b_lower in self.synonyms and a_lower in self.synonyms[b_lower]:
             return True
+        
+        # Check WordNet synonyms
+        if self.use_wordnet:
+            # Cache WordNet lookups for performance
+            if not hasattr(self, '_wordnet_cache'):
+                self._wordnet_cache = {}
+            
+            if a_lower not in self._wordnet_cache:
+                self._wordnet_cache[a_lower] = self._get_wordnet_synonyms(a_lower)
+            if b_lower not in self._wordnet_cache:
+                self._wordnet_cache[b_lower] = self._get_wordnet_synonyms(b_lower)
+            
+            a_wn_syns = self._wordnet_cache[a_lower]
+            b_wn_syns = self._wordnet_cache[b_lower]
+            
+            if b_lower in a_wn_syns or a_lower in b_wn_syns:
+                return True
+        
         return False
 
     # ------------------------------------------------------------------
