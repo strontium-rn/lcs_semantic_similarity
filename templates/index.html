@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LCS Semantic Similarity Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="brand">
+                <span class="logo-dot"></span>
+                <h1>LCS<span class="brand-accent">·</span>Semantic Similarity</h1>
+            </div>
+            <p class="tagline">
+                Synonym-aware Longest Common Subsequence &mdash; benchmarked against
+                Exact Match and TF&#8209;IDF Cosine.
+            </p>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <!-- ===================== INPUT CARD ===================== -->
+        <section class="card input-card">
+            <div class="input-grid">
+                <div class="input-block">
+                    <label for="sentence_a">Sentence&nbsp;A</label>
+                    <textarea
+                        id="sentence_a"
+                        rows="3"
+                        placeholder="The fast boy runs quickly to the big house."
+                    >The fast boy runs quickly to the big house.</textarea>
+                </div>
+                <div class="input-block">
+                    <label for="sentence_b">Sentence&nbsp;B</label>
+                    <textarea
+                        id="sentence_b"
+                        rows="3"
+                        placeholder="A quick child sprints to the large home."
+                    >A quick child sprints to the large home.</textarea>
+                </div>
+            </div>
+            <div class="actions-row">
+                <button id="analyze_btn" type="button" class="primary-btn">
+                    <span class="btn-glyph">&#9656;</span> Analyze Text
+                </button>
+                <span id="status_text" class="status-text">Idle.</span>
+            </div>
+        </section>
+
+        <!-- ===================== RESULTS GRID ===================== -->
+        <section class="results-grid">
+            <!-- Left panel: metrics + timing -->
+            <aside class="card panel-left">
+                <h2 class="panel-title">Similarity Scores</h2>
+
+                <div class="metric-row">
+                    <div class="metric-label">
+                        <span class="metric-tag exact-tag">EXACT</span>
+                        <span>Keyword Match</span>
+                    </div>
+                    <div class="metric-bar-wrap">
+                        <div class="metric-bar" id="bar_exact">
+                            <span class="metric-bar-fill exact-fill" style="width:0%;"></span>
+                        </div>
+                        <span class="metric-value" id="val_exact">&mdash;</span>
+                    </div>
+                </div>
+
+                <div class="metric-row">
+                    <div class="metric-label">
+                        <span class="metric-tag cosine-tag">TF&#8209;IDF</span>
+                        <span>Cosine Similarity</span>
+                    </div>
+                    <div class="metric-bar-wrap">
+                        <div class="metric-bar" id="bar_cosine">
+                            <span class="metric-bar-fill cosine-fill" style="width:0%;"></span>
+                        </div>
+                        <span class="metric-value" id="val_cosine">&mdash;</span>
+                    </div>
+                </div>
+
+                <div class="metric-row featured">
+                    <div class="metric-label">
+                        <span class="metric-tag lcs-tag">LCS</span>
+                        <span>Hybrid&nbsp;Synonym</span>
+                    </div>
+                    <div class="metric-bar-wrap">
+                        <div class="metric-bar" id="bar_lcs">
+                            <span class="metric-bar-fill lcs-fill" style="width:0%;"></span>
+                        </div>
+                        <span class="metric-value" id="val_lcs">&mdash;</span>
+                    </div>
+                </div>
+
+                <hr class="panel-divider" />
+
+                <h2 class="panel-title">Execution Timeline</h2>
+                <ul class="timing-list">
+                    <li>
+                        <span class="timing-name">Exact Match</span>
+                        <span class="timing-value" id="time_exact">&mdash;</span>
+                    </li>
+                    <li>
+                        <span class="timing-name">TF&#8209;IDF Cosine</span>
+                        <span class="timing-value" id="time_cosine">&mdash;</span>
+                    </li>
+                    <li>
+                        <span class="timing-name">LCS Hybrid</span>
+                        <span class="timing-value" id="time_lcs">&mdash;</span>
+                    </li>
+                </ul>
+
+                <hr class="panel-divider" />
+
+                <h2 class="panel-title">Cleaned Tokens</h2>
+                <div class="tokens-block">
+                    <div class="tokens-row">
+                        <span class="tokens-tag">A</span>
+                        <div class="tokens-list" id="tokens_a">&mdash;</div>
+                    </div>
+                    <div class="tokens-row">
+                        <span class="tokens-tag">B</span>
+                        <div class="tokens-list" id="tokens_b">&mdash;</div>
+                    </div>
+                </div>
+
+                <h2 class="panel-title">LCS Tokens</h2>
+                <div class="lcs-tokens" id="lcs_tokens">&mdash;</div>
+            </aside>
+
+            <!-- Right panel: DP matrix visualisation -->
+            <section class="card panel-right">
+                <div class="panel-right-header">
+                    <h2 class="panel-title">Dynamic Programming Matrix</h2>
+                    <div class="legend">
+                        <span class="legend-item">
+                            <span class="legend-swatch swatch-match"></span> Match Cell
+                        </span>
+                        <span class="legend-item">
+                            <span class="legend-swatch swatch-path"></span> Back-Pointer Path
+                        </span>
+                        <span class="legend-item">
+                            <span class="legend-swatch swatch-both"></span> Path &amp; Match
+                        </span>
+                    </div>
+                </div>
+                <div class="matrix-scroll">
+                    <div id="dp_matrix_wrap" class="dp-matrix-wrap">
+                        <p class="empty-hint">
+                            Run an analysis to see the dynamic programming grid
+                            and the highlighted back-pointer trace.
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <footer class="app-footer">
+        <span>LCS&nbsp;Semantic&nbsp;Similarity &mdash; classical DP, modern UI.</span>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
